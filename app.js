@@ -5,7 +5,7 @@ const STALE=30*60*1000, PER_MIN=8;
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 
-let state={items:[],range:'3M',cols:1,cur:'USD',mode:'chart',costLine:true,pctLine:true,pct:-30,apiKey:''};
+let state={items:[],range:'3M',cols:1,cur:'USD',mode:'chart',costLine:true,pctLine:true,pct:-30,apiKey:'',sort:'code',asc:true};
 let cache={};
 try{
   const old=JSON.parse(localStorage.getItem(KEY))||{};
@@ -110,6 +110,28 @@ function money(usd,sign){
 const pctText=v=>(v>0?'+':'')+v.toFixed(1)+'%';
 const tone=v=>v>0?'up':v<0?'down':'';
 
+/* 並べ替え。値がまだ無い銘柄は、昇順・降順どちらでも末尾 */
+function dayChange(s){const c=cache[s];return c&&c.d.length>1?(c.d.at(-1)[1]/c.d.at(-2)[1]-1)*100:null}
+function sortValue(item){
+  if(state.sort==='day')return dayChange(item.s);
+  const c=cache[item.s],p=position(item);
+  if(!c)return null;
+  const price=c.d.at(-1)[1];
+  if(state.sort==='value')return p.qty?price*p.qty:null;
+  if(!p.known)return null;
+  return state.sort==='rate'?price/p.avg-1:price*p.known-p.cost;
+}
+const code=i=>i.s.split(':').pop();
+function sorted(){
+  const dir=state.asc?1:-1;
+  return [...state.items].sort((a,b)=>{
+    if(state.sort==='code')return dir*code(a).localeCompare(code(b));
+    const x=sortValue(a),y=sortValue(b);
+    if(x===null||y===null)return (x===null)-(y===null)||code(a).localeCompare(code(b));
+    return dir*(x-y)||code(a).localeCompare(code(b));
+  });
+}
+
 function draw(canvas,data,avg){
   const w=canvas.clientWidth,h=canvas.clientHeight,r=devicePixelRatio||1;
   canvas.width=w*r;canvas.height=h*r;
@@ -144,7 +166,7 @@ function draw(canvas,data,avg){
 function renderCharts(){
   const grid=$('grid');grid.replaceChildren();grid.className='c'+state.cols;
   const days=RANGES.find(r=>r[0]===state.range)[2];
-  for(const item of state.items){
+  for(const item of sorted()){
     const card=el('div','card'),head=el('div','head');
     card.appendChild(head);grid.appendChild(card);
     head.appendChild(el('b','',item.s));
@@ -153,6 +175,8 @@ function renderCharts(){
     const price=(day&&day.t>c.t?day:c).d.at(-1)[1],p=position(item);
     head.appendChild(el('span','',money(price)));
     if(p.avg){const d=(price/p.avg-1)*100;head.appendChild(el('span',tone(d),pctText(d)))}
+    const move=state.sort==='day'?dayChange(item.s):null;
+    if(move!==null)head.appendChild(el('span',tone(move),'前日比 '+pctText(move)))
     const from=new Date(Date.now()-days*864e5).toISOString().slice(0,10);
     const canvas=el('canvas');card.appendChild(canvas);
     const last=c.d.at(-1)[0].slice(0,10);
@@ -170,7 +194,7 @@ function renderTable(){
   t.appendChild(hr);
   let value=0,gain=0,cost=0,missing=0;
   const row=(cells)=>{const tr=el('tr');for(const [main,sub,cls] of cells){const td=el('td',cls||'',main);if(sub)td.appendChild(el('small','',sub));tr.appendChild(td)}t.appendChild(tr)};
-  for(const item of state.items){
+  for(const item of sorted()){
     const c=cache[item.s],p=position(item),price=c?c.d.at(-1)[1]:0;
     const g=price&&p.known?price*p.known-p.cost:null;
     if(price&&p.qty)value+=price*p.qty;else if(p.qty)missing++;
@@ -182,10 +206,11 @@ function renderTable(){
       card.appendChild(head);
       ['購入価格','現在値','時価','損益'].forEach((name,n)=>{
         const line=el('div','line');line.appendChild(el('span','',name));
-        line.appendChild(el('span',n===3&&g!==null?tone(g):'',vals[n]));card.appendChild(line);
+        const move=n===1?dayChange(item.s):null;
+        line.appendChild(el('span',n===3&&g!==null?tone(g):'',vals[n]+(move===null?'':'（'+pctText(move)+'）')));card.appendChild(line);
       });
       grid.appendChild(card);
-    }else row([[item.s,p.qty?p.qty+'株':''],[p.avg?money(p.avg):'—'],[price?money(price):'—'],[price&&p.qty?money(price*p.qty):'—'],
+    }else row([[item.s,p.qty?p.qty+'株':''],[p.avg?money(p.avg):'—'],[price?money(price):'—',dayChange(item.s)===null?'':pctText(dayChange(item.s)),tone(dayChange(item.s)||0)],[price&&p.qty?money(price*p.qty):'—'],
       [g===null?'—':money(g,true),g===null?'':pctText(g/p.cost*100),g===null?'':tone(g)]]);
   }
   row([['合計'],[''],[''],[money(value)],[money(gain,true),cost?pctText(gain/cost*100):'',tone(gain)]]);
@@ -211,6 +236,8 @@ function render(){
   $('costLine').classList.toggle('on',state.costLine);
   $('pctLine').classList.toggle('on',state.pctLine);
   $('pct').textContent=(state.pct>0?'+':'')+state.pct+'%';
+  $('sort').value=state.sort;
+  $('dir').textContent=state.asc?'昇順 ↑':'降順 ↓';
   chart?renderCharts():renderTable();
   if(!busy)status('');
 }
@@ -226,6 +253,8 @@ for(const [box,key,conv] of [['modes','mode',String],['currency','cur',String],[
 $('costLine').onclick=()=>{state.costLine=!state.costLine;persist();render()};
 $('pctLine').onclick=()=>{state.pctLine=!state.pctLine;persist();render()};
 const step=d=>{state.pct=Math.max(-95,Math.min(300,state.pct+d));state.pctLine=true;persist();render()};
+$('sort').onchange=e=>{state.sort=e.target.value;state.asc=state.sort==='code';persist();render()};
+$('dir').onclick=()=>{state.asc=!state.asc;persist();render()};
 $('minus').onclick=()=>step(-5);
 $('plus').onclick=()=>step(5);
 $('reload').onclick=()=>{note='';need(true)};
