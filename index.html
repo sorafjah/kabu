@@ -7,88 +7,68 @@
 <title>米国株チャート一覧</title>
 <style>
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;font-family:system-ui,sans-serif;background:#f3f4f6;color:#111}
-header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #ddd;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}
-.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+header{background:#fff;border-bottom:1px solid #ddd;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.seg{display:flex;gap:2px}
 h1{font-size:16px;margin:0 auto 0 0}
 button{font:inherit;font-size:14px;min-height:40px;min-width:44px;padding:0 10px;border:1px solid #bbb;border-radius:8px;background:#fff;color:#111}
 button.on{background:#1f4ed8;border-color:#1f4ed8;color:#fff}
-#ranges{margin-top:6px}
-#ranges button{flex:1}
-#grid{display:grid;gap:8px;padding:8px;grid-template-columns:1fr}
-#grid.two{grid-template-columns:1fr 1fr}
-@media(min-width:700px){#grid{grid-template-columns:1fr 1fr}#grid.two{grid-template-columns:repeat(3,1fr)}}
-.card{background:#fff;border-radius:10px;overflow:hidden;height:220px;min-width:0}
-.two .card{height:180px}
-#editor{display:none;padding:12px}
-textarea{width:100%;height:220px;font-size:16px;padding:8px;border-radius:8px;border:1px solid #bbb}
+#pct{min-width:48px;text-align:center;font-weight:bold}
+#status{font-size:12px;color:#555;min-height:16px}
+#grid{display:grid;gap:8px;padding:8px;grid-template-columns:repeat(1,minmax(0,1fr))}
+#grid.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+#grid.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.card{background:#fff;border-radius:10px;padding:6px;min-width:0}
+.head{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;align-items:baseline}
+.head b{font-size:15px}
+canvas{display:block;width:100%;height:200px}
+.c2 canvas,.c4 canvas{height:160px}
+.msg{height:160px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#777;text-align:center}
+.up{color:#15803d}.down{color:#dc2626}
+#table{padding:8px;max-width:760px;margin:0 auto}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 4px;border-bottom:1px solid #e5e7eb;text-align:right;vertical-align:top}
+th{font-size:11px;color:#555;position:sticky;top:0;background:#fff}
+th:first-child,td:first-child{text-align:left;font-weight:bold}
+small{display:block;font-size:11px;font-weight:normal;opacity:.8}
+.total{font-weight:bold;border-top:2px solid #111}
+#editor{padding:12px;max-width:640px;margin:0 auto}
+textarea,input{width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid #bbb}
+textarea{height:260px;font-family:ui-monospace,monospace}
 p{font-size:13px;line-height:1.6;margin:8px 0;color:#555}
 </style>
 </head>
 <body>
 <header>
-  <div class="row"><h1>米国株チャート</h1><button id="cols">2列</button><button id="edit">銘柄編集</button></div>
-  <div class="row" id="ranges"></div>
+  <div class="row"><h1>米国株</h1><button id="reload">更新</button><button id="edit">銘柄編集</button></div>
+  <div class="row">
+    <div class="seg" id="modes"><button data-v="chart">チャート</button><button data-v="table">数字</button></div>
+    <div class="seg" id="currency"><button data-v="USD">ドル</button><button data-v="JPY">円</button></div>
+  </div>
+  <div id="chartbar">
+    <div class="row">
+      <div class="seg" id="ranges"></div>
+      <div class="seg" id="cols"><button data-v="1">1列</button><button data-v="2">2列</button><button data-v="4">4列</button></div>
+    </div>
+    <div class="row"><button id="costLine">購入価格の線</button><button id="pctLine">％の線</button><button id="minus">−5</button><span id="pct"></span><button id="plus">＋5</button></div>
+  </div>
+  <div id="status"></div>
 </header>
-<div id="editor">
-  <p>銘柄コードを空白・改行・カンマで区切って入力してください。並び順がそのまま表示順です。違う会社が出る場合は NYSE:BE のように市場名を付けます。</p>
-  <textarea id="list" autocapitalize="characters" spellcheck="false"></textarea>
-  <p>銘柄はこの端末のブラウザ内にだけ保存されます。ブラウザのデータを消すと消えるので、リストはメモにも控えてください。</p>
-  <div class="row"><button id="save" class="on">保存</button><button id="cancel">やめる</button></div>
+<div id="editor" hidden>
+  <p><b>APIキー</b>（<a href="https://twelvedata.com/register" target="_blank" rel="noopener">Twelve Data</a>の無料登録で発行）</p>
+  <input id="apikey" type="password" autocomplete="off" placeholder="APIキーを貼り付け">
+  <p><b>銘柄</b>：1行に「コード　株数　購入価格（ドル）」。株数と価格は省略できます。同じ銘柄は複数行で書けます。</p>
+  <textarea id="list" autocapitalize="characters" spellcheck="false" placeholder="AAPL 10 180.5"></textarea>
+  <p>キー・銘柄・株数・価格は、この端末のブラウザ内にだけ保存されます。株価を調べるときは、銘柄コードとキーだけがTwelve Dataに送られます。</p>
+  <div class="row"><button id="save" class="on">保存</button><button id="cancel">閉じる</button></div>
 </div>
-<div id="grid"></div>
-<p style="padding:0 12px 24px">チャート提供：TradingView（株価は遅延することがあります）</p>
-<script>
-const KEY='kabu-us';
-const RANGES=[['1D','1日'],['1M','1か月'],['3M','3か月'],['12M','1年'],['60M','5年']];
-const $=id=>document.getElementById(id);
-let state={symbols:[],range:'3M',two:false};
-try{Object.assign(state,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
-const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){alert('この端末に保存できませんでした。通常のブラウザで開いてください。')}};
-const parse=t=>[...new Set(t.toUpperCase().split(/[\s,、]+/).filter(s=>/^([A-Z]+:)?[A-Z][A-Z0-9.\-]*$/.test(s)))];
-let observer;
-function load(card){
-  const box=document.createElement('div');
-  box.className='tradingview-widget-container';
-  box.style.height='100%';
-  const s=document.createElement('script');
-  s.src='https://s3.tradingview.com/external-embedding/embed-widget-mini-symbol-overview.js';
-  s.async=true;
-  s.textContent=JSON.stringify({symbol:card.dataset.symbol,width:'100%',height:'100%',locale:'ja',dateRange:state.range,colorTheme:'light',isTransparent:false});
-  box.appendChild(s);
-  card.appendChild(box);
-}
-function render(){
-  if(observer)observer.disconnect();
-  observer=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){observer.unobserve(e.target);load(e.target)}}),{rootMargin:'400px'});
-  const g=$('grid');
-  g.innerHTML='';
-  g.className=state.two?'two':'';
-  $('cols').textContent=state.two?'1列':'2列';
-  for(const sym of state.symbols){
-    const c=document.createElement('div');
-    c.className='card';c.dataset.symbol=sym;
-    g.appendChild(c);observer.observe(c);
-  }
-  [...$('ranges').children].forEach(b=>b.classList.toggle('on',b.dataset.r===state.range));
-}
-function showEditor(on){
-  $('editor').style.display=on?'block':'none';
-  $('grid').style.display=on?'none':'';
-  if(on){$('list').value=state.symbols.join(' ');scrollTo(0,0)}
-}
-for(const [r,label] of RANGES){
-  const b=document.createElement('button');
-  b.textContent=label;b.dataset.r=r;
-  b.onclick=()=>{state.range=r;persist();render()};
-  $('ranges').appendChild(b);
-}
-$('cols').onclick=()=>{state.two=!state.two;persist();render()};
-$('edit').onclick=()=>showEditor($('editor').style.display!=='block');
-$('cancel').onclick=()=>showEditor(false);
-$('save').onclick=()=>{state.symbols=parse($('list').value);persist();showEditor(false);render()};
-render();
-if(!state.symbols.length)showEditor(true);
-</script>
+<div id="main">
+  <div id="grid"></div>
+  <div id="table" hidden></div>
+  <p style="padding:0 12px 24px">株価提供：Twelve Data</p>
+</div>
+<script src="app.js?v=2"></script>
 </body>
 </html>

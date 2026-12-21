@@ -1,0 +1,220 @@
+'use strict';
+const KEY='kabu-us', CACHE='kabu-us-data';
+const RANGES=[['1M','1か月',31],['3M','3か月',92],['12M','1年',366],['60M','5年',1830]];
+const STALE=30*60*1000, PER_MIN=8;
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
+
+let state={items:[],range:'3M',cols:1,cur:'USD',mode:'chart',costLine:true,pctLine:true,pct:-30,apiKey:''};
+let cache={};
+try{
+  const old=JSON.parse(localStorage.getItem(KEY))||{};
+  Object.assign(state,old);
+  if(old.symbols&&!old.items)state.items=old.symbols.map(s=>({s,lots:[]}));
+  if(old.two&&!old.cols)state.cols=2;
+  delete state.symbols;delete state.two;
+  if(!RANGES.some(r=>r[0]===state.range))state.range='1M';
+  cache=JSON.parse(localStorage.getItem(CACHE))||{};
+}catch(e){}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){alert('この端末に保存できませんでした')}};
+const saveCache=()=>{try{localStorage.setItem(CACHE,JSON.stringify(cache))}catch(e){}};
+
+/* 入力: 1行に「コード 株数 購入価格」。同じコードは複数行でよい */
+function parse(text){
+  const map=new Map(), bad=[];
+  for(const line of text.split('\n')){
+    const t=line.trim().toUpperCase().replace(/(\d),(?=\d{3}(\D|$))/g,'$1').replace(/\$/g,'').split(/[\s,、]+/).filter(Boolean);
+    if(!t.length)continue;
+    const [s,q,c]=t;
+    if(!/^([A-Z]+:)?[A-Z][A-Z0-9.\-]*$/.test(s)||(q!==undefined&&!(+q>0))||(c!==undefined&&!(+c>=0))){bad.push(line);continue}
+    if(!map.has(s))map.set(s,{s,lots:[]});
+    if(q!==undefined)map.get(s).lots.push([+q,c===undefined?0:+c]);
+  }
+  return {items:[...map.values()],bad};
+}
+const unparse=items=>items.map(i=>i.lots.length?i.lots.map(([q,c])=>`${i.s} ${q} ${c}`).join('\n'):i.s).join('\n');
+
+/* 保有の集計。購入価格0は「不明」として損益から除く */
+function position(item){
+  let qty=0,known=0,cost=0;
+  for(const [q,c] of item.lots){qty+=q;if(c>0){known+=q;cost+=q*c}}
+  return {qty,known,cost,avg:known?cost/known:0};
+}
+
+/* データ取得（1分あたりの回数制限を守る） */
+let queue=[],busy=false,calls=[],errors={},note='';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const FX='USD/JPY';
+function need(force){
+  if(!state.apiKey)return;
+  const all=[...state.items.map(i=>i.s),FX];
+  if(state.items.length)for(const s of [FX,...all.slice(0,-1)]){
+    const c=cache[s];
+    if((force||!c||Date.now()-c.t>STALE)&&!queue.includes(s))queue.push(s);
+  }
+  run();
+}
+async function run(){
+  if(busy)return;
+  busy=true;
+  while(queue.length){
+    calls=calls.filter(t=>Date.now()-t<61000);
+    if(calls.length>=PER_MIN){status('無料枠の制限で待機中… あと'+queue.length+'件');await sleep(2000);continue}
+    const s=queue[0];
+    status('取得中… あと'+queue.length+'件');
+    calls.push(Date.now());
+    const [ex,sym]=s.includes(':')?s.split(':'):['',s];
+    const p=new URLSearchParams({symbol:sym,interval:'1day',outputsize:s===FX?'2':'1300',apikey:state.apiKey});
+    if(ex)p.set('exchange',ex);
+    let j;
+    try{j=await (await fetch('https://api.twelvedata.com/time_series?'+p)).json()}
+    catch(e){note='通信できませんでした。電波を確認して「更新」を押してください';queue=[];break}
+    if(j.code===429){
+      if(/day/i.test(j.message||'')&&!/minute/i.test(j.message||'')){note='今日の無料枠を使い切りました（日本時間の午前9時に戻ります）';queue=[];break}
+      calls=Array(PER_MIN).fill(Date.now());continue;
+    }
+    if(j.code===401){note='APIキーが正しくありません。「銘柄編集」で確認してください';queue=[];break}
+    queue.shift();
+    if(Array.isArray(j.values)&&j.values.length){
+      cache[s]={t:Date.now(),d:j.values.map(v=>[v.datetime.slice(0,10),+v.close]).reverse()};
+      delete errors[s];note='';saveCache();
+    }else errors[s]='データがありません（コードを確認してください）';
+    render();
+  }
+  busy=false;
+  status('');
+}
+function status(t){
+  const times=state.items.map(i=>cache[i.s]).filter(Boolean).map(c=>c.t);
+  const when=times.length?'取得：'+new Date(Math.min(...times)).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  const fx=rate()&&state.cur==='JPY'?'　1ドル='+rate().toFixed(2)+'円':'';
+  $('status').textContent=t||note||when+fx;
+}
+
+/* 表示 */
+const rate=()=>cache[FX]?cache[FX].d.at(-1)[1]:0;
+const mult=()=>state.cur==='JPY'?rate():1;
+function money(usd,sign){
+  const m=mult();
+  if(!m)return '—';
+  const v=usd*m, yen=state.cur==='JPY';
+  const d=yen?0:(Math.abs(v)>=10000?0:2);
+  const n=Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+  return (v<0?'-':sign&&v>0?'+':'')+(yen?'¥':'$')+n;
+}
+const pctText=v=>(v>0?'+':'')+v.toFixed(1)+'%';
+const tone=v=>v>0?'up':v<0?'down':'';
+
+function draw(canvas,data,avg){
+  const w=canvas.clientWidth,h=canvas.clientHeight,r=devicePixelRatio||1;
+  canvas.width=w*r;canvas.height=h*r;
+  const g=canvas.getContext('2d');g.scale(r,r);
+  const m=mult();
+  if(!m||data.length<2)return;
+  const v=data.map(d=>d[1]*m);
+  const lines=[];
+  if(avg&&state.costLine)lines.push({y:avg*m,color:'#d97706',label:'購入 '+money(avg)});
+  if(avg&&state.pctLine){const y=avg*(1+state.pct/100);lines.push({y:y*m,color:'#7c3aed',label:(state.pct>0?'+':'')+state.pct+'% '+money(y)})}
+  let lo=Math.min(...v,...lines.map(l=>l.y)),hi=Math.max(...v,...lines.map(l=>l.y));
+  const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
+  const L=4,R=4,T=4,B=16;
+  const X=i=>L+(w-L-R)*i/(v.length-1),Y=y=>T+(h-T-B)*(1-(y-lo)/(hi-lo));
+  g.strokeStyle='#1f4ed8';g.lineWidth=1.6;g.beginPath();
+  v.forEach((y,i)=>i?g.lineTo(X(i),Y(y)):g.moveTo(X(i),Y(y)));g.stroke();
+  g.font='11px system-ui';
+  const halo=(text,x,y,color)=>{g.lineWidth=3;g.strokeStyle='#fff';g.strokeText(text,x,y);g.fillStyle=color;g.fillText(text,x,y)};
+  for(const l of lines){
+    g.setLineDash([6,4]);g.strokeStyle=l.color;g.lineWidth=1.4;g.beginPath();g.moveTo(L,Y(l.y));g.lineTo(w-R,Y(l.y));g.stroke();g.setLineDash([]);
+    halo(l.label,L+2,Y(l.y)-3,l.color);
+  }
+  const yenFmt=y=>money(y/m);
+  g.textAlign='right';
+  halo('高 '+yenFmt(Math.max(...v)),w-R-2,T+10,'#777');
+  halo('安 '+yenFmt(Math.min(...v)),w-R-2,h-B-4,'#777');
+  g.fillStyle='#888';g.fillText(data.at(-1)[0].replace(/-/g,'/'),w-R,h-4);
+  g.textAlign='left';g.fillText(data[0][0].replace(/-/g,'/'),L,h-4);
+}
+
+function renderCharts(){
+  const grid=$('grid');grid.replaceChildren();grid.className='c'+state.cols;
+  const days=RANGES.find(r=>r[0]===state.range)[2];
+  for(const item of state.items){
+    const card=el('div','card'),head=el('div','head');
+    card.appendChild(head);grid.appendChild(card);
+    head.appendChild(el('b','',item.s));
+    const c=cache[item.s];
+    if(!c){card.appendChild(el('div','msg',errors[item.s]||(state.apiKey?'取得を待っています':'APIキーを登録してください')));continue}
+    const price=c.d.at(-1)[1],p=position(item);
+    head.appendChild(el('span','',money(price)));
+    if(p.avg){const d=(price/p.avg-1)*100;head.appendChild(el('span',tone(d),pctText(d)))}
+    const from=new Date(Date.now()-days*864e5).toISOString().slice(0,10);
+    const canvas=el('canvas');card.appendChild(canvas);
+    draw(canvas,c.d.filter(d=>d[0]>=from),p.avg);
+  }
+}
+
+function renderTable(){
+  const box=$('table');box.replaceChildren();
+  const t=el('table'),hr=el('tr');
+  for(const h of ['銘柄','購入価格','現在値','時価','損益'])hr.appendChild(el('th','',h));
+  t.appendChild(hr);
+  let value=0,gain=0,cost=0,missing=0;
+  const row=(cells)=>{const tr=el('tr');for(const [main,sub,cls] of cells){const td=el('td',cls||'',main);if(sub)td.appendChild(el('small','',sub));tr.appendChild(td)}t.appendChild(tr)};
+  for(const item of state.items){
+    const c=cache[item.s],p=position(item),price=c?c.d.at(-1)[1]:0;
+    const g=price&&p.known?price*p.known-p.cost:null;
+    if(price&&p.qty)value+=price*p.qty;else if(p.qty)missing++;
+    if(g!==null){gain+=g;cost+=p.cost}
+    row([[item.s,p.qty?p.qty+'株':''],[p.avg?money(p.avg):'—'],[price?money(price):'—'],[price&&p.qty?money(price*p.qty):'—'],
+      [g===null?'—':money(g,true),g===null?'':pctText(g/p.cost*100),g===null?'':tone(g)]]);
+  }
+  row([['合計'],[''],[''],[money(value)],[money(gain,true),cost?pctText(gain/cost*100):'',tone(gain)]]);
+  t.lastChild.className='total';
+  box.appendChild(t);
+  const notes=[];
+  if(missing)notes.push(missing+'銘柄は未取得のため合計に入っていません。');
+  if(state.items.some(i=>i.lots.some(l=>!l[1])))notes.push('購入価格が0の株は、時価に含め、損益と購入価格の計算から除いています。');
+  if(state.cur==='JPY')notes.push('円表示は、購入価格も現在のレートで換算しています。為替による損益は含みません。');
+  box.appendChild(el('p','',notes.join(' ')));
+}
+
+function render(){
+  const chart=state.mode==='chart';
+  $('grid').hidden=!chart;$('table').hidden=chart;$('chartbar').hidden=!chart;
+  const on=(box,val)=>{for(const b of $(box).querySelectorAll('button[data-v]'))b.classList.toggle('on',b.dataset.v===String(val))};
+  on('modes',state.mode);on('currency',state.cur);on('cols',state.cols);on('ranges',state.range);
+  $('costLine').classList.toggle('on',state.costLine);
+  $('pctLine').classList.toggle('on',state.pctLine);
+  $('pct').textContent=(state.pct>0?'+':'')+state.pct+'%';
+  chart?renderCharts():renderTable();
+  if(!busy)status('');
+}
+function showEditor(open){
+  $('editor').hidden=!open;$('main').hidden=open;
+  if(open){$('list').value=unparse(state.items);$('apikey').value=state.apiKey;scrollTo(0,0)}
+}
+
+for(const [r,label] of RANGES){const b=el('button','',label);b.dataset.v=r;$('ranges').appendChild(b)}
+for(const [box,key,conv] of [['modes','mode',String],['currency','cur',String],['cols','cols',Number],['ranges','range',String]]){
+  $(box).onclick=e=>{const v=e.target.dataset.v;if(!v)return;state[key]=conv(v);persist();render()};
+}
+$('costLine').onclick=()=>{state.costLine=!state.costLine;persist();render()};
+$('pctLine').onclick=()=>{state.pctLine=!state.pctLine;persist();render()};
+const step=d=>{state.pct=Math.max(-95,Math.min(300,state.pct+d));state.pctLine=true;persist();render()};
+$('minus').onclick=()=>step(-5);
+$('plus').onclick=()=>step(5);
+$('reload').onclick=()=>{note='';need(true)};
+$('edit').onclick=()=>showEditor($('editor').hidden);
+$('cancel').onclick=()=>showEditor(false);
+$('save').onclick=()=>{
+  const {items,bad}=parse($('list').value);
+  if(bad.length){alert('読み取れない行があります：\n'+bad.join('\n'));return}
+  const key=$('apikey').value.trim();
+  if(key!==state.apiKey){errors={};note=''}
+  state.items=items;state.apiKey=key;persist();showEditor(false);render();need();
+};
+let timer,lastWidth=innerWidth;
+addEventListener('resize',()=>{if(innerWidth===lastWidth)return;lastWidth=innerWidth;clearTimeout(timer);timer=setTimeout(render,200)});
+render();
+if(!state.items.length||!state.apiKey)showEditor(true);
+need();
