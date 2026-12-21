@@ -132,7 +132,8 @@ function sorted(){
   });
 }
 
-function draw(canvas,data,avg){
+/* start を渡すと横軸は期間に固定し、データが無い左側は空ける */
+function draw(canvas,data,avg,start){
   const w=canvas.clientWidth,h=canvas.clientHeight,r=devicePixelRatio||1;
   canvas.width=w*r;canvas.height=h*r;
   const g=canvas.getContext('2d');g.scale(r,r);
@@ -145,7 +146,8 @@ function draw(canvas,data,avg){
   let lo=Math.min(...v,...lines.map(l=>l.y)),hi=Math.max(...v,...lines.map(l=>l.y));
   const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
   const L=4,R=4,T=4,B=16;
-  const X=i=>L+(w-L-R)*i/(v.length-1),Y=y=>T+(h-T-B)*(1-(y-lo)/(hi-lo));
+  const time=d=>Date.parse(d.slice(0,10)),end=time(data.at(-1)[0]),t0=start&&Date.parse(start);
+  const X=i=>L+(w-L-R)*(start?(time(data[i][0])-t0)/(end-t0):i/(v.length-1)),Y=y=>T+(h-T-B)*(1-(y-lo)/(hi-lo));
   g.strokeStyle='#1f4ed8';g.lineWidth=1.6;g.beginPath();
   v.forEach((y,i)=>i?g.lineTo(X(i),Y(y)):g.moveTo(X(i),Y(y)));g.stroke();
   g.font='11px system-ui';
@@ -160,7 +162,7 @@ function draw(canvas,data,avg){
   halo('安 '+yenFmt(Math.min(...v)),w-R-2,h-B-4,'#777');
   const when=d=>state.range==='1D'?d.slice(11,16):d.slice(0,10).replace(/-/g,'/');
   g.fillStyle='#888';g.fillText(when(data.at(-1)[0]),w-R,h-4);
-  g.textAlign='left';g.fillText(when(data[0][0])+(state.range==='1D'?'（米国時間 '+data[0][0].slice(5,10).replace('-','/')+'）':''),L,h-4);
+  g.textAlign='left';g.fillText(when(start||data[0][0])+(state.range==='1D'?'（米国時間 '+data[0][0].slice(5,10).replace('-','/')+'）':''),L,h-4);
 }
 
 /* スマホ幅では2列まで（保存した列数はPC用に残す） */
@@ -184,7 +186,10 @@ function renderCharts(){
     const canvas=el('canvas');card.appendChild(canvas);
     const last=c.d.at(-1)[0].slice(0,10);
     const data=state.range==='1D'?c.d.filter(d=>d[0].startsWith(last)):state.range==='1W'?c.d:c.d.filter(d=>d[0]>=from);
-    draw(canvas,data,p.avg);
+    const start=state.range==='1D'||state.range==='1W'?'':from;
+    /* 期間の途中から始まる銘柄は、開始日を見出しに出す */
+    if(start&&data.length&&Date.parse(data[0][0])-Date.parse(start)>10*864e5)head.appendChild(el('span','since',data[0][0].slice(0,10).replace(/-/g,'/')+'から'));
+    draw(canvas,data,p.avg,start);
   }
 }
 
