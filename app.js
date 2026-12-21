@@ -1,6 +1,6 @@
 'use strict';
 const KEY='kabu-us', CACHE='kabu-us-data';
-const RANGES=[['1M','1か月',31],['3M','3か月',92],['12M','1年',366],['60M','5年',1830]];
+const RANGES=[['1D','1日',0],['1W','1週間',7],['1M','1か月',31],['3M','3か月',92],['12M','1年',366],['60M','5年',1830]];
 const STALE=30*60*1000, PER_MIN=8;
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
@@ -45,12 +45,15 @@ function position(item){
 let queue=[],busy=false,calls=[],errors={},note='';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const FX='USD/JPY';
+const intraday=()=>state.range==='1D'||state.range==='1W';
+const chartKey=s=>intraday()?s+'|15':s;
 function need(force){
-  if(!state.apiKey)return;
-  const all=[...state.items.map(i=>i.s),FX];
-  if(state.items.length)for(const s of [FX,...all.slice(0,-1)]){
-    const c=cache[s];
-    if((force||!c||Date.now()-c.t>STALE)&&!queue.includes(s))queue.push(s);
+  if(!state.apiKey||!state.items.length)return;
+  const stale=k=>force||!cache[k]||Date.now()-cache[k].t>STALE;
+  for(const k of [FX,...state.items.map(x=>x.s)])if(stale(k)&&!queue.includes(k))queue.push(k);
+  if(intraday()&&state.mode==='chart'){
+    const list=state.items.map(x=>chartKey(x.s)).filter(stale);
+    queue=[...list,...queue.filter(k=>!list.includes(k))];
   }
   run();
 }
@@ -63,8 +66,9 @@ async function run(){
     const s=queue[0];
     status('取得中… あと'+queue.length+'件');
     calls.push(Date.now());
-    const [ex,sym]=s.includes(':')?s.split(':'):['',s];
-    const p=new URLSearchParams({symbol:sym,interval:'1day',outputsize:s===FX?'2':'1300',apikey:state.apiKey});
+    const [name,short]=s.split('|');
+    const [ex,sym]=name.includes(':')?name.split(':'):['',name];
+    const p=new URLSearchParams({symbol:sym,interval:short?'15min':'1day',outputsize:short?'130':s===FX?'2':'1300',apikey:state.apiKey});
     if(ex)p.set('exchange',ex);
     let j;
     try{j=await (await fetch('https://api.twelvedata.com/time_series?'+p)).json()}
@@ -76,7 +80,7 @@ async function run(){
     if(j.code===401){note='APIキーが正しくありません。「銘柄編集」で確認してください';queue=[];break}
     queue.shift();
     if(Array.isArray(j.values)&&j.values.length){
-      cache[s]={t:Date.now(),d:j.values.map(v=>[v.datetime.slice(0,10),+v.close]).reverse()};
+      cache[s]={t:Date.now(),d:j.values.map(v=>[v.datetime.slice(0,16),+v.close]).reverse()};
       delete errors[s];note='';saveCache();
     }else errors[s]='データがありません（コードを確認してください）';
     render();
@@ -85,7 +89,7 @@ async function run(){
   status('');
 }
 function status(t){
-  const times=state.items.map(i=>cache[i.s]).filter(Boolean).map(c=>c.t);
+  const times=state.items.map(i=>cache[chartKey(i.s)]).filter(Boolean).map(c=>c.t);
   const when=times.length?'取得：'+new Date(Math.min(...times)).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
   const fx=rate()&&state.cur==='JPY'?'　1ドル='+rate().toFixed(2)+'円':'';
   $('status').textContent=t||note||when+fx;
@@ -131,8 +135,9 @@ function draw(canvas,data,avg){
   g.textAlign='right';
   halo('高 '+yenFmt(Math.max(...v)),w-R-2,T+10,'#777');
   halo('安 '+yenFmt(Math.min(...v)),w-R-2,h-B-4,'#777');
-  g.fillStyle='#888';g.fillText(data.at(-1)[0].replace(/-/g,'/'),w-R,h-4);
-  g.textAlign='left';g.fillText(data[0][0].replace(/-/g,'/'),L,h-4);
+  const when=d=>state.range==='1D'?d.slice(11,16):d.slice(0,10).replace(/-/g,'/');
+  g.fillStyle='#888';g.fillText(when(data.at(-1)[0]),w-R,h-4);
+  g.textAlign='left';g.fillText(when(data[0][0])+(state.range==='1D'?'（米国時間 '+data[0][0].slice(5,10).replace('-','/')+'）':''),L,h-4);
 }
 
 function renderCharts(){
@@ -142,19 +147,23 @@ function renderCharts(){
     const card=el('div','card'),head=el('div','head');
     card.appendChild(head);grid.appendChild(card);
     head.appendChild(el('b','',item.s));
-    const c=cache[item.s];
-    if(!c){card.appendChild(el('div','msg',errors[item.s]||(state.apiKey?'取得を待っています':'APIキーを登録してください')));continue}
-    const price=c.d.at(-1)[1],p=position(item);
+    const k=chartKey(item.s),c=cache[k],day=cache[item.s];
+    if(!c){card.appendChild(el('div','msg',errors[k]||(state.apiKey?'取得を待っています':'APIキーを登録してください')));continue}
+    const price=(day&&day.t>c.t?day:c).d.at(-1)[1],p=position(item);
     head.appendChild(el('span','',money(price)));
     if(p.avg){const d=(price/p.avg-1)*100;head.appendChild(el('span',tone(d),pctText(d)))}
     const from=new Date(Date.now()-days*864e5).toISOString().slice(0,10);
     const canvas=el('canvas');card.appendChild(canvas);
-    draw(canvas,c.d.filter(d=>d[0]>=from),p.avg);
+    const last=c.d.at(-1)[0].slice(0,10);
+    const data=state.range==='1D'?c.d.filter(d=>d[0].startsWith(last)):state.range==='1W'?c.d:c.d.filter(d=>d[0]>=from);
+    draw(canvas,data,p.avg);
   }
 }
 
 function renderTable(){
   const box=$('table');box.replaceChildren();
+  const cards=state.cols>1, grid=el('div','num c'+state.cols);
+  box.className=cards?'wide':'';
   const t=el('table'),hr=el('tr');
   for(const h of ['銘柄','購入価格','現在値','時価','損益'])hr.appendChild(el('th','',h));
   t.appendChild(hr);
@@ -165,12 +174,27 @@ function renderTable(){
     const g=price&&p.known?price*p.known-p.cost:null;
     if(price&&p.qty)value+=price*p.qty;else if(p.qty)missing++;
     if(g!==null){gain+=g;cost+=p.cost}
-    row([[item.s,p.qty?p.qty+'株':''],[p.avg?money(p.avg):'—'],[price?money(price):'—'],[price&&p.qty?money(price*p.qty):'—'],
+    const vals=[p.avg?money(p.avg):'—',price?money(price):'—',price&&p.qty?money(price*p.qty):'—',g===null?'—':money(g,true)+'（'+pctText(g/p.cost*100)+'）'];
+    if(cards){
+      const card=el('div','card'),head=el('div','head');
+      head.appendChild(el('b','',item.s));if(p.qty)head.appendChild(el('span','',p.qty+'株'));
+      card.appendChild(head);
+      ['購入価格','現在値','時価','損益'].forEach((name,n)=>{
+        const line=el('div','line');line.appendChild(el('span','',name));
+        line.appendChild(el('span',n===3&&g!==null?tone(g):'',vals[n]));card.appendChild(line);
+      });
+      grid.appendChild(card);
+    }else row([[item.s,p.qty?p.qty+'株':''],[p.avg?money(p.avg):'—'],[price?money(price):'—'],[price&&p.qty?money(price*p.qty):'—'],
       [g===null?'—':money(g,true),g===null?'':pctText(g/p.cost*100),g===null?'':tone(g)]]);
   }
   row([['合計'],[''],[''],[money(value)],[money(gain,true),cost?pctText(gain/cost*100):'',tone(gain)]]);
   t.lastChild.className='total';
-  box.appendChild(t);
+  if(cards){
+    const sum=el('div','card sum');
+    sum.appendChild(el('span','','合計時価 '+money(value)));
+    sum.appendChild(el('span',tone(gain),'損益 '+money(gain,true)+(cost?'（'+pctText(gain/cost*100)+'）':'')));
+    box.append(sum,grid);
+  }else box.appendChild(t);
   const notes=[];
   if(missing)notes.push(missing+'銘柄は未取得のため合計に入っていません。');
   if(state.items.some(i=>i.lots.some(l=>!l[1])))notes.push('購入価格が0の株は、時価に含め、損益と購入価格の計算から除いています。');
@@ -196,7 +220,7 @@ function showEditor(open){
 
 for(const [r,label] of RANGES){const b=el('button','',label);b.dataset.v=r;$('ranges').appendChild(b)}
 for(const [box,key,conv] of [['modes','mode',String],['currency','cur',String],['cols','cols',Number],['ranges','range',String]]){
-  $(box).onclick=e=>{const v=e.target.dataset.v;if(!v)return;state[key]=conv(v);persist();render()};
+  $(box).onclick=e=>{const v=e.target.dataset.v;if(!v)return;state[key]=conv(v);persist();render();need()};
 }
 $('costLine').onclick=()=>{state.costLine=!state.costLine;persist();render()};
 $('pctLine').onclick=()=>{state.pctLine=!state.pctLine;persist();render()};

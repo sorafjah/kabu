@@ -11,8 +11,11 @@
 body{margin:0;font-family:system-ui,sans-serif;background:#f3f4f6;color:#111}
 header{background:#fff;border-bottom:1px solid #ddd;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}
 .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
-.seg{display:flex;gap:2px}
-h1{font-size:16px;margin:0 auto 0 0}
+.bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+#chartbar{display:contents}
+.seg{display:flex;gap:2px;align-items:center}
+.end{margin-left:auto}
+h1{font-size:16px;margin:0 2px 0 0}
 button{font:inherit;font-size:14px;min-height:40px;min-width:44px;padding:0 10px;border:1px solid #bbb;border-radius:8px;background:#fff;color:#111}
 button.on{background:#1f4ed8;border-color:#1f4ed8;color:#fff}
 #pct{min-width:48px;text-align:center;font-weight:bold}
@@ -28,6 +31,13 @@ canvas{display:block;width:100%;height:200px}
 .msg{height:160px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#777;text-align:center}
 .up{color:#15803d}.down{color:#dc2626}
 #table{padding:8px;max-width:760px;margin:0 auto}
+#table.wide{max-width:none}
+.num{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.num.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.line{display:flex;justify-content:space-between;gap:2px 6px;flex-wrap:wrap;font-size:13px;padding:3px 0;border-top:1px solid #eee;font-variant-numeric:tabular-nums}
+.line span:last-child{margin-left:auto}
+.sum{display:flex;gap:16px;flex-wrap:wrap;font-weight:bold;margin-bottom:8px;padding:10px}
+@media(min-width:900px){.bar button{font-size:13px;min-height:34px;min-width:34px;padding:0 7px}.bar{gap:5px}}
 table{width:100%;border-collapse:collapse;background:#fff;font-size:13px;font-variant-numeric:tabular-nums}
 th,td{padding:7px 4px;border-bottom:1px solid #e5e7eb;text-align:right;vertical-align:top}
 th{font-size:11px;color:#555;position:sticky;top:0;background:#fff}
@@ -42,17 +52,17 @@ p{font-size:13px;line-height:1.6;margin:8px 0;color:#555}
 </head>
 <body>
 <header>
-  <div class="row"><h1>米国株</h1><button id="reload">更新</button><button id="edit">銘柄編集</button></div>
-  <div class="row">
+  <div class="bar">
+    <h1>米国株</h1>
     <div class="seg" id="modes"><button data-v="chart">チャート</button><button data-v="table">数字</button></div>
     <div class="seg" id="currency"><button data-v="USD">ドル</button><button data-v="JPY">円</button></div>
-  </div>
-  <div id="chartbar">
-    <div class="row">
+    <div class="seg" id="cols"><button data-v="1">1列</button><button data-v="2">2列</button><button data-v="4">4列</button></div>
+    <div id="chartbar">
       <div class="seg" id="ranges"></div>
-      <div class="seg" id="cols"><button data-v="1">1列</button><button data-v="2">2列</button><button data-v="4">4列</button></div>
+      <div class="seg"><button id="costLine">購入価格の線</button><button id="pctLine">％の線</button></div>
+      <div class="seg"><button id="minus">−5</button><span id="pct"></span><button id="plus">＋5</button></div>
     </div>
-    <div class="row"><button id="costLine">購入価格の線</button><button id="pctLine">％の線</button><button id="minus">−5</button><span id="pct"></span><button id="plus">＋5</button></div>
+    <div class="seg end"><button id="reload">更新</button><button id="edit">銘柄編集</button></div>
   </div>
   <div id="status"></div>
 </header>
@@ -69,6 +79,6 @@ p{font-size:13px;line-height:1.6;margin:8px 0;color:#555}
   <div id="table" hidden></div>
   <p style="padding:0 12px 24px">株価提供：Twelve Data</p>
 </div>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
