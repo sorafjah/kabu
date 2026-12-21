@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>米国株チャート一覧</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f3f4f6;color:#111}
+header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #ddd;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+h1{font-size:16px;margin:0 auto 0 0}
+button{font:inherit;font-size:14px;min-height:40px;min-width:44px;padding:0 10px;border:1px solid #bbb;border-radius:8px;background:#fff;color:#111}
+button.on{background:#1f4ed8;border-color:#1f4ed8;color:#fff}
+#ranges{margin-top:6px}
+#ranges button{flex:1}
+#grid{display:grid;gap:8px;padding:8px;grid-template-columns:1fr}
+#grid.two{grid-template-columns:1fr 1fr}
+@media(min-width:700px){#grid{grid-template-columns:1fr 1fr}#grid.two{grid-template-columns:repeat(3,1fr)}}
+.card{background:#fff;border-radius:10px;overflow:hidden;height:220px;min-width:0}
+.two .card{height:180px}
+#editor{display:none;padding:12px}
+textarea{width:100%;height:220px;font-size:16px;padding:8px;border-radius:8px;border:1px solid #bbb}
+p{font-size:13px;line-height:1.6;margin:8px 0;color:#555}
+</style>
+</head>
+<body>
+<header>
+  <div class="row"><h1>米国株チャート</h1><button id="cols">2列</button><button id="edit">銘柄編集</button></div>
+  <div class="row" id="ranges"></div>
+</header>
+<div id="editor">
+  <p>銘柄コードを空白・改行・カンマで区切って入力してください。並び順がそのまま表示順です。違う会社が出る場合は NYSE:BE のように市場名を付けます。</p>
+  <textarea id="list" autocapitalize="characters" spellcheck="false"></textarea>
+  <p>銘柄はこの端末のブラウザ内にだけ保存されます。ブラウザのデータを消すと消えるので、リストはメモにも控えてください。</p>
+  <div class="row"><button id="save" class="on">保存</button><button id="cancel">やめる</button></div>
+</div>
+<div id="grid"></div>
+<p style="padding:0 12px 24px">チャート提供：TradingView（株価は遅延することがあります）</p>
+<script>
+const KEY='kabu-us';
+const RANGES=[['1D','1日'],['1M','1か月'],['3M','3か月'],['12M','1年'],['60M','5年']];
+const $=id=>document.getElementById(id);
+let state={symbols:[],range:'3M',two:false};
+try{Object.assign(state,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){alert('この端末に保存できませんでした。通常のブラウザで開いてください。')}};
+const parse=t=>[...new Set(t.toUpperCase().split(/[\s,、]+/).filter(s=>/^([A-Z]+:)?[A-Z][A-Z0-9.\-]*$/.test(s)))];
+let observer;
+function load(card){
+  const box=document.createElement('div');
+  box.className='tradingview-widget-container';
+  box.style.height='100%';
+  const s=document.createElement('script');
+  s.src='https://s3.tradingview.com/external-embedding/embed-widget-mini-symbol-overview.js';
+  s.async=true;
+  s.textContent=JSON.stringify({symbol:card.dataset.symbol,width:'100%',height:'100%',locale:'ja',dateRange:state.range,colorTheme:'light',isTransparent:false});
+  box.appendChild(s);
+  card.appendChild(box);
+}
+function render(){
+  if(observer)observer.disconnect();
+  observer=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){observer.unobserve(e.target);load(e.target)}}),{rootMargin:'400px'});
+  const g=$('grid');
+  g.innerHTML='';
+  g.className=state.two?'two':'';
+  $('cols').textContent=state.two?'1列':'2列';
+  for(const sym of state.symbols){
+    const c=document.createElement('div');
+    c.className='card';c.dataset.symbol=sym;
+    g.appendChild(c);observer.observe(c);
+  }
+  [...$('ranges').children].forEach(b=>b.classList.toggle('on',b.dataset.r===state.range));
+}
+function showEditor(on){
+  $('editor').style.display=on?'block':'none';
+  $('grid').style.display=on?'none':'';
+  if(on){$('list').value=state.symbols.join(' ');scrollTo(0,0)}
+}
+for(const [r,label] of RANGES){
+  const b=document.createElement('button');
+  b.textContent=label;b.dataset.r=r;
+  b.onclick=()=>{state.range=r;persist();render()};
+  $('ranges').appendChild(b);
+}
+$('cols').onclick=()=>{state.two=!state.two;persist();render()};
+$('edit').onclick=()=>showEditor($('editor').style.display!=='block');
+$('cancel').onclick=()=>showEditor(false);
+$('save').onclick=()=>{state.symbols=parse($('list').value);persist();showEditor(false);render()};
+render();
+if(!state.symbols.length)showEditor(true);
+</script>
+</body>
+</html>
