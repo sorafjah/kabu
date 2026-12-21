@@ -46,7 +46,7 @@ table{width:100%;border-collapse:collapse;background:#fff;font-size:13px;font-va
 th,td{padding:7px 4px;border-bottom:1px solid #e5e7eb;text-align:right;vertical-align:top}
 th{font-size:11px;color:#555;position:sticky;top:0;background:#fff}
 th:first-child,td:first-child{text-align:left;font-weight:bold}
-small{display:block;font-size:11px;font-weight:normal;opacity:.8}
+small{white-space:pre-line;display:block;font-size:11px;font-weight:normal;opacity:.8}
 .total{font-weight:bold;border-top:2px solid #111}
 #editor{padding:12px;max-width:640px;margin:0 auto}
 textarea,input{width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid #bbb}
@@ -63,6 +63,7 @@ p{font-size:13px;line-height:1.6;margin:8px 0;color:#555}
     <div class="seg" id="currency"><button data-v="USD">ドル</button><button data-v="JPY">円</button></div>
     <div class="seg" id="cols"><button data-v="1">1列</button><button data-v="2">2列</button><button data-v="5">5列</button><button data-v="6">6列</button></div>
     <div class="seg"><select id="sort" aria-label="並べ替え"><option value="code">銘柄コード順</option><option value="rate">損益率順</option><option value="gain">損益額順</option><option value="day">前日比順</option><option value="value">時価順</option></select><button id="dir"></button></div>
+    <div class="seg"><button id="day">前日比</button></div>
     <div id="chartbar">
       <div class="seg" id="ranges"></div>
       <div class="seg"><button id="costLine">購入価格の線</button><button id="pctLine">％の線</button></div>
@@ -85,6 +86,6 @@ p{font-size:13px;line-height:1.6;margin:8px 0;color:#555}
   <div id="table" hidden></div>
   <p style="padding:0 12px 24px">株価提供：Twelve Data</p>
 </div>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

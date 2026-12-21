@@ -5,7 +5,7 @@ const STALE=30*60*1000, PER_MIN=8;
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 
-let state={items:[],range:'3M',cols:1,cur:'USD',mode:'chart',costLine:true,pctLine:true,pct:-30,apiKey:'',sort:'code',asc:true};
+let state={items:[],range:'3M',cols:1,cur:'USD',mode:'chart',costLine:true,pctLine:true,pct:-30,apiKey:'',sort:'code',asc:true,showDay:true};
 let cache={};
 try{
   const old=JSON.parse(localStorage.getItem(KEY))||{};
@@ -121,6 +121,13 @@ function sortValue(item){
   if(!p.known)return null;
   return state.sort==='rate'?price/p.avg-1:price*p.known-p.cost;
 }
+/* 前日との差：1株あたりの金額と比率 */
+function dayDiff(s){
+  const pct=dayChange(s);
+  if(pct===null)return null;
+  const d=cache[s].d, diff=d.at(-1)[1]-d.at(-2)[1];
+  return {pct,amount:money(diff,true),rate:pctText(pct),cls:tone(diff)};
+}
 const code=i=>i.s.split(':').pop();
 function sorted(){
   const dir=state.asc?1:-1;
@@ -180,8 +187,8 @@ function renderCharts(){
     const price=(day&&day.t>c.t?day:c).d.at(-1)[1],p=position(item);
     head.appendChild(el('span','',money(price)));
     if(p.avg){const d=(price/p.avg-1)*100;head.appendChild(el('span',tone(d),pctText(d)))}
-    const move=state.sort==='day'?dayChange(item.s):null;
-    if(move!==null)head.appendChild(el('span',tone(move),'前日比 '+pctText(move)))
+    const move=state.showDay?dayDiff(item.s):null;
+    if(move)head.appendChild(el('span',move.cls,'前日比 '+move.amount+'（'+move.rate+'）'));
     const from=new Date(Date.now()-days*864e5).toISOString().slice(0,10);
     const canvas=el('canvas');card.appendChild(canvas);
     const last=c.d.at(-1)[0].slice(0,10);
@@ -214,12 +221,19 @@ function renderTable(){
       card.appendChild(head);
       ['購入価格','現在値','時価','損益'].forEach((name,n)=>{
         const line=el('div','line');line.appendChild(el('span','',name));
-        const move=n===1?dayChange(item.s):null;
-        line.appendChild(el('span',n===3&&g!==null?tone(g):'',vals[n]+(move===null?'':'（'+pctText(move)+'）')));card.appendChild(line);
+        line.appendChild(el('span',n===3&&g!==null?tone(g):'',vals[n]));card.appendChild(line);
+        const move=n===1&&state.showDay?dayDiff(item.s):null;
+        if(move){
+          const extra=el('div','line');extra.appendChild(el('span','','前日比'));
+          extra.appendChild(el('span',move.cls,move.amount+'（'+move.rate+'）'));card.appendChild(extra);
+        }
       });
       grid.appendChild(card);
-    }else row([[item.s,p.qty?p.qty+'株':''],[p.avg?money(p.avg):'—'],[price?money(price):'—',dayChange(item.s)===null?'':pctText(dayChange(item.s)),tone(dayChange(item.s)||0)],[price&&p.qty?money(price*p.qty):'—'],
+    }else{
+      const move=state.showDay?dayDiff(item.s):null;
+      row([[item.s,p.qty?p.qty+'株':''],[p.avg?money(p.avg):'—'],[price?money(price):'—',move?move.amount+'\n'+move.rate:'',move?move.cls:''],[price&&p.qty?money(price*p.qty):'—'],
       [g===null?'—':money(g,true),g===null?'':pctText(g/p.cost*100),g===null?'':tone(g)]]);
+    }
   }
   row([['合計'],[''],[''],[money(value)],[money(gain,true),cost?pctText(gain/cost*100):'',tone(gain)]]);
   t.lastChild.className='total';
@@ -244,6 +258,7 @@ function render(){
   $('costLine').classList.toggle('on',state.costLine);
   $('pctLine').classList.toggle('on',state.pctLine);
   $('pct').textContent=(state.pct>0?'+':'')+state.pct+'%';
+  $('day').classList.toggle('on',state.showDay);
   $('sort').value=state.sort;
   $('dir').textContent=state.asc?'昇順 ↑':'降順 ↓';
   chart?renderCharts():renderTable();
@@ -263,6 +278,7 @@ $('pctLine').onclick=()=>{state.pctLine=!state.pctLine;persist();render()};
 const step=d=>{state.pct=Math.max(-95,Math.min(300,state.pct+d));state.pctLine=true;persist();render()};
 $('sort').onchange=e=>{state.sort=e.target.value;state.asc=state.sort==='code';persist();render()};
 $('dir').onclick=()=>{state.asc=!state.asc;persist();render()};
+$('day').onclick=()=>{state.showDay=!state.showDay;persist();render()};
 $('minus').onclick=()=>step(-5);
 $('plus').onclick=()=>step(5);
 $('reload').onclick=()=>{note='';need(true)};
