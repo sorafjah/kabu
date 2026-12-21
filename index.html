@@ -24,17 +24,19 @@ select{font:inherit;font-size:14px;min-height:40px;padding:0 4px;border:1px soli
 #grid{display:grid;gap:8px;padding:8px;grid-template-columns:repeat(1,minmax(0,1fr))}
 #grid.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
 #grid.c5{grid-template-columns:repeat(5,minmax(0,1fr))}
+#grid.c6{grid-template-columns:repeat(6,minmax(0,1fr))}
 .card{background:#fff;border-radius:10px;padding:6px;min-width:0}
 .head{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;align-items:baseline}
 .head b{font-size:15px}
 canvas{display:block;width:100%;height:200px}
-.c2 canvas,.c5 canvas{height:160px}
+.c2 canvas,.c5 canvas,.c6 canvas{height:160px}
 .msg{height:160px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#777;text-align:center}
 .up{color:#15803d}.down{color:#dc2626}
 #table{padding:8px;max-width:760px;margin:0 auto}
 #table.wide{max-width:none}
 .num{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .num.c5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.num.c6{grid-template-columns:repeat(6,minmax(0,1fr))}
 .line{display:flex;justify-content:space-between;gap:2px 6px;flex-wrap:wrap;font-size:13px;padding:3px 0;border-top:1px solid #eee;font-variant-numeric:tabular-nums}
 .line span:last-child{margin-left:auto}
 .sum{display:flex;gap:16px;flex-wrap:wrap;font-weight:bold;margin-bottom:8px;padding:10px}
@@ -57,7 +59,7 @@ p{font-size:13px;line-height:1.6;margin:8px 0;color:#555}
     <h1>米国株</h1>
     <div class="seg" id="modes"><button data-v="chart">チャート</button><button data-v="table">数字</button></div>
     <div class="seg" id="currency"><button data-v="USD">ドル</button><button data-v="JPY">円</button></div>
-    <div class="seg" id="cols"><button data-v="1">1列</button><button data-v="2">2列</button><button data-v="5">5列</button></div>
+    <div class="seg" id="cols"><button data-v="1">1列</button><button data-v="2">2列</button><button data-v="5">5列</button><button data-v="6">6列</button></div>
     <div class="seg"><select id="sort" aria-label="並べ替え"><option value="code">銘柄コード順</option><option value="rate">損益率順</option><option value="gain">損益額順</option><option value="day">前日比順</option><option value="value">時価順</option></select><button id="dir"></button></div>
     <div id="chartbar">
       <div class="seg" id="ranges"></div>
@@ -81,6 +83,6 @@ p{font-size:13px;line-height:1.6;margin:8px 0;color:#555}
   <div id="table" hidden></div>
   <p style="padding:0 12px 24px">株価提供：Twelve Data</p>
 </div>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
