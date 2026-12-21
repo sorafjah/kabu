@@ -13,6 +13,7 @@ try{
   if(old.symbols&&!old.items)state.items=old.symbols.map(s=>({s,lots:[]}));
   if(old.two&&!old.cols)state.cols=2;
   delete state.symbols;delete state.two;
+  if(state.cols===4)state.cols=5;
   if(!RANGES.some(r=>r[0]===state.range))state.range='1M';
   cache=JSON.parse(localStorage.getItem(CACHE))||{};
 }catch(e){}
