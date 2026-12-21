@@ -207,13 +207,14 @@ function renderTable(){
   const t=el('table'),hr=el('tr');
   for(const h of ['銘柄','購入価格','現在値','時価','損益'])hr.appendChild(el('th','',h));
   t.appendChild(hr);
-  let value=0,gain=0,cost=0,missing=0;
+  let value=0,gain=0,cost=0,missing=0,today=0,before=0;
   const row=(cells)=>{const tr=el('tr');for(const [main,sub,cls] of cells){const td=el('td',cls||'',main);if(sub)td.appendChild(el('small','',sub));tr.appendChild(td)}t.appendChild(tr)};
   for(const item of sorted()){
     const c=cache[item.s],p=position(item),price=c?c.d.at(-1)[1]:0;
     const g=price&&p.known?price*p.known-p.cost:null;
     if(price&&p.qty)value+=price*p.qty;else if(p.qty)missing++;
     if(g!==null){gain+=g;cost+=p.cost}
+    if(p.qty&&c&&c.d.length>1){const prev=c.d.at(-2)[1];today+=(price-prev)*p.qty;before+=prev*p.qty}
     const vals=[p.avg?money(p.avg):'—',price?money(price):'—',price&&p.qty?money(price*p.qty):'—',g===null?'—':money(g,true)+'（'+pctText(g/p.cost*100)+'）'];
     if(cards){
       const card=el('div','card'),head=el('div','head');
@@ -235,12 +236,14 @@ function renderTable(){
       [g===null?'—':money(g,true),g===null?'':pctText(g/p.cost*100),g===null?'':tone(g)]]);
     }
   }
-  row([['合計'],[''],[''],[money(value)],[money(gain,true),cost?pctText(gain/cost*100):'',tone(gain)]]);
+  const total=state.showDay&&before?{amount:money(today,true),rate:pctText(today/before*100),cls:tone(today)}:null;
+  row([['合計'],[''],total?['前日比',total.amount+'\n'+total.rate,total.cls]:[''],[money(value)],[money(gain,true),cost?pctText(gain/cost*100):'',tone(gain)]]);
   t.lastChild.className='total';
   if(cards){
     const sum=el('div','card sum');
     sum.appendChild(el('span','','合計時価 '+money(value)));
     sum.appendChild(el('span',tone(gain),'損益 '+money(gain,true)+(cost?'（'+pctText(gain/cost*100)+'）':'')));
+    if(total)sum.appendChild(el('span',total.cls,'前日比 '+total.amount+'（'+total.rate+'）'));
     box.append(sum,grid);
   }else box.appendChild(t);
   const notes=[];
