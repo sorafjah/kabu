@@ -163,8 +163,11 @@ function draw(canvas,data,avg){
   g.textAlign='left';g.fillText(when(data[0][0])+(state.range==='1D'?'（米国時間 '+data[0][0].slice(5,10).replace('-','/')+'）':''),L,h-4);
 }
 
+/* スマホ幅では2列まで（保存した列数はPC用に残す） */
+const colCount=()=>matchMedia('(max-width:699px)').matches?Math.min(state.cols,2):state.cols;
+
 function renderCharts(){
-  const grid=$('grid');grid.replaceChildren();grid.className='c'+state.cols;
+  const grid=$('grid');grid.replaceChildren();grid.className='c'+colCount();
   const days=RANGES.find(r=>r[0]===state.range)[2];
   for(const item of sorted()){
     const card=el('div','card'),head=el('div','head');
@@ -187,7 +190,7 @@ function renderCharts(){
 
 function renderTable(){
   const box=$('table');box.replaceChildren();
-  const cards=state.cols>1, grid=el('div','num c'+state.cols);
+  const cards=colCount()>1, grid=el('div','num c'+colCount());
   box.className=cards?'wide':'';
   const t=el('table'),hr=el('tr');
   for(const h of ['銘柄','購入価格','現在値','時価','損益'])hr.appendChild(el('th','',h));
@@ -232,7 +235,7 @@ function render(){
   const chart=state.mode==='chart';
   $('grid').hidden=!chart;$('table').hidden=chart;$('chartbar').hidden=!chart;
   const on=(box,val)=>{for(const b of $(box).querySelectorAll('button[data-v]'))b.classList.toggle('on',b.dataset.v===String(val))};
-  on('modes',state.mode);on('currency',state.cur);on('cols',state.cols);on('ranges',state.range);
+  on('modes',state.mode);on('currency',state.cur);on('cols',colCount());on('ranges',state.range);
   $('costLine').classList.toggle('on',state.costLine);
   $('pctLine').classList.toggle('on',state.pctLine);
   $('pct').textContent=(state.pct>0?'+':'')+state.pct+'%';
