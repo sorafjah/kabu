@@ -57,6 +57,17 @@ textarea,input{width:100%;font-size:16px;padding:8px;border-radius:8px;border:1p
 textarea{height:260px;font-family:ui-monospace,monospace}
 p{font-size:13px;line-height:1.6;margin:8px 0;color:#555}
 @media(max-width:699px){#cols [data-v="5"],#cols [data-v="6"]{display:none}}
+header.simple .bar>:not(h1){display:none!important}
+header.simple h1{padding:4px 0}
+#help{max-width:640px;margin:0 auto;padding:12px 16px 32px;line-height:1.7;overflow-wrap:anywhere}
+#help h2{font-size:19px;line-height:1.5;margin:4px 0}
+#help h3{font-size:16px;margin:20px 0 4px}
+#help p,#help li{font-size:15px;color:#111}
+#help img{display:block;width:100%;height:auto;border:1px solid #ddd;border-radius:10px}
+#help #start{font-size:17px;width:100%;min-height:48px}
+#help details{background:#fff;border:1px solid #ddd;border-radius:10px;padding:0 12px;margin-bottom:8px}
+#help summary{padding:12px 0;font-weight:bold;cursor:pointer}
+#help blockquote{margin:8px 0;padding:8px 12px;border-left:4px solid #1f4ed8;background:#f8fafc;font-size:14px}
 </style>
 </head>
 <body>
@@ -73,16 +84,69 @@ p{font-size:13px;line-height:1.6;margin:8px 0;color:#555}
       <div class="seg"><button id="costLine">購入価格の線</button><button id="pctLine">％の線</button></div>
       <div class="seg"><button id="minus">−5</button><span id="pct"></span><button id="plus">＋5</button></div>
     </div>
-    <div class="seg end"><a href="howto.html">作り方</a><button id="reload">更新</button><button id="edit">銘柄編集</button></div>
+    <div class="seg end"><button id="helpBtn">説明</button><button id="reload">更新</button><button id="edit">銘柄編集</button></div>
   </div>
   <div id="status"></div>
 </header>
+<div id="help" hidden>
+  <h2>持っている米国株を、まとめて見るアプリです</h2>
+  <p>Apple など、米国の会社の株のグラフを並べて表示します。買った値段と株数を入れると、いくら得（損）しているかも分かります。</p>
+  <img src="ogp.jpg" alt="4つの株のグラフが並んだ画面の見本（架空の数字）" width="1200" height="630">
+  <h3>このまま使えます（はじめの準備は3つ）</h3>
+  <ol>
+    <li><a href="https://twelvedata.com/register" target="_blank" rel="noopener">Twelve Data</a>（株価を教えてくれる外国のサービス。画面は英語）に無料で登録します。</li>
+    <li>登録後の画面で「APIキー」をコピーします。株価を受け取るための、自分専用の合言葉です。</li>
+    <li>下のボタンを押して、キーを貼り、持っている株を書いて「保存」します。</li>
+  </ol>
+  <p>株は1行に1つ、「コード　株数　買った値段（ドル）」と書きます。コードは会社ごとの略号です（Apple は AAPL）。<br>例：<code>AAPL 10 180.5</code>（コードだけでもグラフは出ます）</p>
+  <p><button id="start" class="on"></button></p>
+  <p>入力した内容は、この端末のブラウザの中だけに保存され、ほかの人には見えません。同じ端末を使う人には見えるので、共用の端末では入力しないでください。</p>
+  <h3>くわしく知りたい人へ</h3>
+<details><summary>注意すること</summary>
+<ul>
+<li>無料プランは、1分に8回、1日に800回までです（2026年12月時点）。銘柄が多いと、順番に取得するので待ち時間が出ます。</li>
+<li>Twelve Dataの無料プランは、個人で非営利に使うためのものです。仕事や商売には使えません。株価を他の人に見せるサービスにする場合は、事業者向けの契約が必要です。最新の条件は<a href="https://twelvedata.com/pricing">公式ページ</a>で確かめてください。</li>
+<li><b>APIキーは、プログラムやSNSに書かないでください。</b>画面写真を公開するときは、株数や購入価格が写っていないかも確かめてください。</li>
+<li>表示される数字は参考です。売買の判断は、証券会社の画面でも確かめてください。</li>
+<li>円表示は、購入価格も今の為替で換算します。為替の損益は入りません。</li>
+</ul>
+</details>
+<details><summary>仕組み</summary>
+<ul>
+<li><b>画面</b>：<code>index.html</code>（ボタンや見た目）</li>
+<li><b>動き</b>：<code>app.js</code>（株価の取得、計算、グラフを描く）</li>
+<li><b>株価</b>：<a href="https://twelvedata.com/">Twelve Data</a>というサービスから、インターネット経由で受け取る</li>
+<li><b>公開場所</b>：GitHub Pages（無料でWebページを置ける場所）</li>
+</ul>
+<p>自分のサーバーは使いません。銘柄、株数、購入価格、APIキー（利用者ごとの合言葉）は、使う人の端末のブラウザ内に保存します。プログラムの中には入っていません。</p>
+</details>
+<details><summary>自分のページを作る（コピーする）</summary>
+<ol>
+<li><a href="https://github.com/">GitHub</a>のアカウントを作ります。</li>
+<li>新しいリポジトリ（ファイル置き場）を「Public」で作ります。名前は例えば <code>kabu</code> です。</li>
+<li><a href="https://github.com/sorafjah/kabu">元のリポジトリ</a>の「Code」→「Download ZIP」でファイルを受け取り、<code>index.html</code>、<code>app.js</code>、<code>ogp.jpg</code> を自分のリポジトリにアップロードします。</li>
+<li>「Settings」→「Pages」で、Sourceを「Deploy from a branch」、Branchを「main」の「/ (root)」にして保存します。</li>
+<li>数分後、<code>https://自分の名前.github.io/kabu/</code> で開けます。</li>
+</ol>
+<p><a href="https://github.com/sorafjah/kabu">プログラムを見る（GitHub）</a></p>
+</details>
+<details><summary>AIに頼んで作る</summary>
+<p>最初から全部を頼まず、小さく作って、使いながら足していくと進めやすいです。このアプリが育った順に、頼み方の例を書きます（実際の文そのままではありません）。</p>
+<blockquote>持っている米国株のチャートを一覧で見られるWebページを作って。株価は無料のAPIから取得して、APIキーと銘柄は端末の中だけに保存して。</blockquote>
+<blockquote>列の数を変えられるようにして。円表示と、購入価格の線、そこから−30％の線もほしい。数字だけで見るモードも。</blockquote>
+<blockquote>1日と1週間のチャートを足して。</blockquote>
+<blockquote>損益率や時価で並べ替えたい。</blockquote>
+<blockquote>スマホでは1列と2列だけにして。</blockquote>
+<blockquote>上場して間もない銘柄も、横軸は期間に合わせて、途中から線を引いて。</blockquote>
+<blockquote>前日からいくら、何％動いたかも表示して。</blockquote>
+<p>コツは、<b>使っていて気になったことを、そのまま言葉にする</b>ことです。</p>
+</details>
+</div>
 <div id="editor" hidden>
   <p><b>APIキー</b>（<a href="https://twelvedata.com/register" target="_blank" rel="noopener">Twelve Data</a>の無料登録で発行）</p>
   <input id="apikey" type="password" autocomplete="off" placeholder="APIキーを貼り付け">
   <p><b>銘柄</b>：1行に「コード　株数　購入価格（ドル）」。株数と価格は省略できます。同じ銘柄は複数行で書けます。</p>
   <textarea id="list" autocapitalize="characters" spellcheck="false" placeholder="AAPL 10 180.5"></textarea>
-  <p><a href="howto.html">使い方と作り方の説明を読む</a></p>
   <p>キー・銘柄・株数・価格は、この端末のブラウザ内にだけ保存されます。株価を調べるときは、銘柄コードとキーだけがTwelve Dataに送られます。</p>
   <div class="row"><button id="save" class="on">保存</button><button id="cancel">閉じる</button></div>
 </div>
@@ -91,6 +155,6 @@ p{font-size:13px;line-height:1.6;margin:8px 0;color:#555}
   <div id="table" hidden></div>
   <p style="padding:0 12px 24px">株価提供：Twelve Data</p>
 </div>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

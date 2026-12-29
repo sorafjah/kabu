@@ -267,11 +267,17 @@ function render(){
   chart?renderCharts():renderTable();
   if(!busy)status('');
 }
-function showEditor(open){
-  $('editor').hidden=!open;$('main').hidden=open;
-  if(open){$('list').value=unparse(state.items);$('apikey').value=state.apiKey;scrollTo(0,0)}
+const ready=()=>state.items.length&&state.apiKey;
+/* page: 'main'（チャート） / 'help'（説明） / 'editor'（入力） */
+function show(page){
+  $('help').hidden=page!=='help';$('editor').hidden=page!=='editor';$('main').hidden=page!=='main';
+  document.querySelector('header').classList.toggle('simple',page!=='main');
+  $('status').hidden=page!=='main';
+  if(page==='editor'){$('list').value=unparse(state.items);$('apikey').value=state.apiKey}
+  if(page==='help')$('start').textContent=ready()?'チャートを見る':'キーと銘柄を入力する';
+  if(page==='main')render();
+  scrollTo(0,0);
 }
-
 for(const [r,label] of RANGES){const b=el('button','',label);b.dataset.v=r;$('ranges').appendChild(b)}
 for(const [box,key,conv] of [['modes','mode',String],['currency','cur',String],['cols','cols',Number],['ranges','range',String]]){
   $(box).onclick=e=>{const v=e.target.dataset.v;if(!v)return;state[key]=conv(v);persist();render();need()};
@@ -285,17 +291,18 @@ $('day').onclick=()=>{state.showDay=!state.showDay;persist();render()};
 $('minus').onclick=()=>step(-5);
 $('plus').onclick=()=>step(5);
 $('reload').onclick=()=>{note='';need(true)};
-$('edit').onclick=()=>showEditor($('editor').hidden);
-$('cancel').onclick=()=>showEditor(false);
+$('edit').onclick=()=>show('editor');
+$('helpBtn').onclick=()=>show('help');
+$('start').onclick=()=>show(ready()?'main':'editor');
+$('cancel').onclick=()=>show(ready()?'main':'help');
 $('save').onclick=()=>{
   const {items,bad}=parse($('list').value);
   if(bad.length){alert('読み取れない行があります：\n'+bad.join('\n'));return}
   const key=$('apikey').value.trim();
   if(key!==state.apiKey){errors={};note=''}
-  state.items=items;state.apiKey=key;persist();showEditor(false);render();need();
+  state.items=items;state.apiKey=key;persist();show(ready()?'main':'help');need();
 };
 let timer,lastWidth=innerWidth;
 addEventListener('resize',()=>{if(innerWidth===lastWidth)return;lastWidth=innerWidth;clearTimeout(timer);timer=setTimeout(render,200)});
-render();
-if(!state.items.length||!state.apiKey)showEditor(true);
+show(!ready()||location.search==='?help'?'help':'main');
 need();
