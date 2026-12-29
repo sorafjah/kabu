@@ -73,7 +73,7 @@ p{font-size:13px;line-height:1.6;margin:8px 0;color:#555}
       <div class="seg"><button id="costLine">購入価格の線</button><button id="pctLine">％の線</button></div>
       <div class="seg"><button id="minus">−5</button><span id="pct"></span><button id="plus">＋5</button></div>
     </div>
-    <div class="seg end"><button id="reload">更新</button><button id="edit">銘柄編集</button></div>
+    <div class="seg end"><a href="howto.html">作り方</a><button id="reload">更新</button><button id="edit">銘柄編集</button></div>
   </div>
   <div id="status"></div>
 </header>
@@ -82,6 +82,7 @@ p{font-size:13px;line-height:1.6;margin:8px 0;color:#555}
   <input id="apikey" type="password" autocomplete="off" placeholder="APIキーを貼り付け">
   <p><b>銘柄</b>：1行に「コード　株数　購入価格（ドル）」。株数と価格は省略できます。同じ銘柄は複数行で書けます。</p>
   <textarea id="list" autocapitalize="characters" spellcheck="false" placeholder="AAPL 10 180.5"></textarea>
+  <p><a href="howto.html">使い方と作り方の説明を読む</a></p>
   <p>キー・銘柄・株数・価格は、この端末のブラウザ内にだけ保存されます。株価を調べるときは、銘柄コードとキーだけがTwelve Dataに送られます。</p>
   <div class="row"><button id="save" class="on">保存</button><button id="cancel">閉じる</button></div>
 </div>
