@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>米国株チャート一覧の作り方</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f3f4f6;color:#111;line-height:1.8;overflow-wrap:anywhere}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:22px;line-height:1.4}
+h2{font-size:18px;margin-top:0}
+section{background:#fff;border-radius:10px;padding:16px;margin-bottom:12px}
+li{margin-bottom:6px}
+a{color:#1f4ed8}
+code{background:#eef;border-radius:4px;padding:0 4px}
+blockquote{margin:8px 0;padding:8px 12px;border-left:4px solid #1f4ed8;background:#f8fafc}
+</style>
+</head>
+<body>
+<main>
+<h1>米国株チャート一覧の作り方</h1>
+<p>持っている米国株のチャートと損益を、1つの画面に並べて見るページです。AI（Claude）に日本語で頼んで作りました。<br>
+<a href="./">アプリを開く</a>　<a href="https://github.com/sorafjah/kabu">プログラムを見る（GitHub）</a></p>
+
+<section>
+<h2>できること</h2>
+<ul>
+<li>チャートの期間を切り替える（1日、1週間、1か月、3か月、1年、5年）</li>
+<li>ドル表示と円表示</li>
+<li>購入価格の線と、そこから何％下（上）の線</li>
+<li>数字だけの表示（時価、損益、合計、前日比）</li>
+<li>並べ替えと、列の数の切り替え</li>
+</ul>
+</section>
+
+<section>
+<h2>仕組み</h2>
+<ul>
+<li><b>画面</b>：<code>index.html</code>（ボタンや見た目）</li>
+<li><b>動き</b>：<code>app.js</code>（株価の取得、計算、グラフを描く）</li>
+<li><b>株価</b>：<a href="https://twelvedata.com/">Twelve Data</a>というサービスから、インターネット経由で受け取る</li>
+<li><b>公開場所</b>：GitHub Pages（無料でWebページを置ける場所）</li>
+</ul>
+<p>自分のサーバーは使いません。銘柄、株数、購入価格、APIキー（利用者ごとの合言葉）は、使う人の端末のブラウザ内に保存します。プログラムの中には入っていません。</p>
+</section>
+
+<section>
+<h2>使うだけの場合</h2>
+<ol>
+<li><a href="https://twelvedata.com/register">Twelve Data</a>に無料登録して、APIキーをコピーします。</li>
+<li><a href="./">アプリ</a>を開き、「銘柄編集」にキーを貼ります。</li>
+<li>1行に1つずつ「コード　株数　購入価格」を書きます。例：<code>AAPL 10 180.5</code></li>
+<li>「保存」を押します。</li>
+</ol>
+</section>
+
+<section>
+<h2>自分のページを作る場合（コピーする）</h2>
+<ol>
+<li><a href="https://github.com/">GitHub</a>のアカウントを作ります。</li>
+<li>新しいリポジトリ（ファイル置き場）を「Public」で作ります。名前は例えば <code>kabu</code> です。</li>
+<li><a href="https://github.com/sorafjah/kabu">元のリポジトリ</a>の「Code」→「Download ZIP」でファイルを受け取り、<code>index.html</code> と <code>app.js</code> を自分のリポジトリにアップロードします。</li>
+<li>「Settings」→「Pages」で、Sourceを「Deploy from a branch」、Branchを「main」の「/ (root)」にして保存します。</li>
+<li>数分後、<code>https://自分の名前.github.io/kabu/</code> で開けます。</li>
+</ol>
+</section>
+
+<section>
+<h2>AIに頼んで作る場合</h2>
+<p>最初から全部を頼まず、小さく作って、使いながら足していくと進めやすいです。このアプリが育った順に、頼み方の例を書きます（実際の文そのままではありません）。</p>
+<blockquote>持っている米国株のチャートを一覧で見られるWebページを作って。株価は無料のAPIから取得して、APIキーと銘柄は端末の中だけに保存して。</blockquote>
+<blockquote>列の数を変えられるようにして。円表示と、購入価格の線、そこから−30％の線もほしい。数字だけで見るモードも。</blockquote>
+<blockquote>1日と1週間のチャートを足して。</blockquote>
+<blockquote>損益率や時価で並べ替えたい。</blockquote>
+<blockquote>スマホでは1列と2列だけにして。</blockquote>
+<blockquote>上場して間もない銘柄も、横軸は期間に合わせて、途中から線を引いて。</blockquote>
+<blockquote>前日からいくら、何％動いたかも表示して。</blockquote>
+<p>コツは、<b>使っていて気になったことを、そのまま言葉にする</b>ことです。</p>
+</section>
+
+<section>
+<h2>注意すること</h2>
+<ul>
+<li>無料プランは、1分に8回、1日に800回までです（2026年12月時点）。銘柄が多いと、順番に取得するので待ち時間が出ます。</li>
+<li>Twelve Dataの無料プランは、個人で非営利に使うためのものです。仕事や商売には使えません。株価を他の人に見せるサービスにする場合は、事業者向けの契約が必要です。最新の条件は<a href="https://twelvedata.com/pricing">公式ページ</a>で確かめてください。</li>
+<li><b>APIキーは、プログラムやSNSに書かないでください。</b>画面写真を公開するときは、株数や購入価格が写っていないかも確かめてください。</li>
+<li>表示される数字は参考です。売買の判断は、証券会社の画面でも確かめてください。</li>
+<li>円表示は、購入価格も今の為替で換算します。為替の損益は入りません。</li>
+</ul>
+</section>
+</main>
+</body>
+</html>
