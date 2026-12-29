@@ -152,12 +152,13 @@ function draw(canvas,data,avg,start){
   if(avg&&state.pctLine){const y=avg*(1+state.pct/100);lines.push({y:y*m,color:'#7c3aed',label:(state.pct>0?'+':'')+state.pct+'% '+money(y)})}
   let lo=Math.min(...v,...lines.map(l=>l.y)),hi=Math.max(...v,...lines.map(l=>l.y));
   const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
-  const L=4,R=4,T=4,B=16;
+  const big=matchMedia('(min-width:700px) and (pointer:coarse)').matches, fs=big?14:11;
+  const L=4,R=4,T=4,B=fs+5;
   const time=d=>Date.parse(d.slice(0,10)),end=time(data.at(-1)[0]),t0=start&&Date.parse(start);
   const X=i=>L+(w-L-R)*(start?(time(data[i][0])-t0)/(end-t0):i/(v.length-1)),Y=y=>T+(h-T-B)*(1-(y-lo)/(hi-lo));
   g.strokeStyle='#1f4ed8';g.lineWidth=1.6;g.beginPath();
   v.forEach((y,i)=>i?g.lineTo(X(i),Y(y)):g.moveTo(X(i),Y(y)));g.stroke();
-  g.font='11px system-ui';
+  g.font=fs+'px system-ui';
   const halo=(text,x,y,color)=>{g.lineWidth=3;g.strokeStyle='#fff';g.strokeText(text,x,y);g.fillStyle=color;g.fillText(text,x,y)};
   for(const l of lines){
     g.setLineDash([6,4]);g.strokeStyle=l.color;g.lineWidth=1.4;g.beginPath();g.moveTo(L,Y(l.y));g.lineTo(w-R,Y(l.y));g.stroke();g.setLineDash([]);
@@ -165,7 +166,7 @@ function draw(canvas,data,avg,start){
   }
   const yenFmt=y=>money(y/m);
   g.textAlign='right';
-  halo('高 '+yenFmt(Math.max(...v)),w-R-2,T+10,'#777');
+  halo('高 '+yenFmt(Math.max(...v)),w-R-2,T+fs-1,'#777');
   halo('安 '+yenFmt(Math.min(...v)),w-R-2,h-B-4,'#777');
   const when=d=>state.range==='1D'?d.slice(11,16):d.slice(0,10).replace(/-/g,'/');
   g.fillStyle='#888';g.fillText(when(data.at(-1)[0]),w-R,h-4);

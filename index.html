@@ -68,6 +68,28 @@ header.simple h1{padding:4px 0}
 #help details{background:#fff;border:1px solid #ddd;border-radius:10px;padding:0 12px;margin-bottom:8px}
 #help summary{padding:12px 0;font-weight:bold;cursor:pointer}
 #help blockquote{margin:8px 0;padding:8px 12px;border-left:4px solid #1f4ed8;background:#f8fafc;font-size:14px}
+.shots{display:grid;gap:12px;max-width:360px;margin:0 auto}
+.shots figure{margin:0;font-size:15px;text-align:center}
+.shots img{margin-top:4px}
+@media(min-width:700px){
+  #help{max-width:800px;font-size:18px}
+  #help h2{font-size:26px}#help h3{font-size:21px}
+  #help p,#help li,#help summary{font-size:18px}
+  #help blockquote,.shots figure{font-size:16px}
+  #help #start{font-size:20px;min-height:56px}
+  .shots{grid-template-columns:repeat(3,minmax(0,1fr));max-width:none}
+}
+/* iPadなどのタブレット：アプリの文字を大きく */
+@media(min-width:700px) and (pointer:coarse){
+  h1{font-size:21px}
+  button,select,.bar button,.bar select{font-size:17px;min-height:42px;padding:0 10px}
+  #status{font-size:15px}
+  .head{font-size:17px}.head b{font-size:20px}.since,.msg{font-size:14px}
+  canvas{height:240px}.c2 canvas,.c5 canvas,.c6 canvas{height:200px}
+  .line{font-size:17px}table{font-size:17px}th,small{font-size:14px}
+  #table{max-width:960px}
+  p,#editor p{font-size:16px}
+}
 </style>
 </head>
 <body>
@@ -91,7 +113,13 @@ header.simple h1{padding:4px 0}
 <div id="help" hidden>
   <h2>持っている米国株を、まとめて見るアプリです</h2>
   <p>Apple など、米国の会社の株のグラフを並べて表示します。買った値段と株数を入れると、いくら得（損）しているかも分かります。</p>
-  <img src="ogp.jpg" alt="4つの株のグラフが並んだ画面の見本（架空の数字）" width="1200" height="630">
+  <h3>「チャート」と「数字」を切り替えられます</h3>
+  <p>上の「チャート」「数字」のボタンで、いつでも切り替えられます。「数字」は、1列にすると一覧（表）、2列以上にするとカードになります。画像は架空の見本で、押すと大きく開きます。</p>
+  <div class="shots">
+    <figure><figcaption><b>チャート</b><br>値動きをグラフで見る</figcaption><a href="help-chart.png" target="_blank" rel="noopener"><img src="help-chart.png" alt="チャートの画面" width="750" height="1100"></a></figure>
+    <figure><figcaption><b>数字（一覧）</b><br>1列：表でまとめて見る</figcaption><a href="help-list.png" target="_blank" rel="noopener"><img src="help-list.png" alt="数字の一覧の画面" width="750" height="1100"></a></figure>
+    <figure><figcaption><b>数字（カード）</b><br>2列以上：銘柄ごとに見る</figcaption><a href="help-card.png" target="_blank" rel="noopener"><img src="help-card.png" alt="数字のカードの画面" width="750" height="1100"></a></figure>
+  </div>
   <h3>このまま使えます（はじめの準備は3つ）</h3>
   <ol>
     <li><a href="https://twelvedata.com/register" target="_blank" rel="noopener">Twelve Data</a>（株価を教えてくれる外国のサービス。画面は英語）に無料で登録します。</li>
@@ -120,11 +148,12 @@ header.simple h1{padding:4px 0}
 </ul>
 <p>自分のサーバーは使いません。銘柄、株数、購入価格、APIキー（利用者ごとの合言葉）は、使う人の端末のブラウザ内に保存します。プログラムの中には入っていません。</p>
 </details>
-<details><summary>自分のページを作る（コピーする）</summary>
+<details><summary>自分用に改造したい人へ（コピーする）</summary>
+<p>使うだけなら、この作業は必要ありません。コピーすると自分のURLに同じアプリができ、そのあと自由に変えられます。</p>
 <ol>
 <li><a href="https://github.com/">GitHub</a>のアカウントを作ります。</li>
 <li>新しいリポジトリ（ファイル置き場）を「Public」で作ります。名前は例えば <code>kabu</code> です。</li>
-<li><a href="https://github.com/sorafjah/kabu">元のリポジトリ</a>の「Code」→「Download ZIP」でファイルを受け取り、<code>index.html</code>、<code>app.js</code>、<code>ogp.jpg</code> を自分のリポジトリにアップロードします。</li>
+<li><a href="https://github.com/sorafjah/kabu">元のリポジトリ</a>の「Code」→「Download ZIP」でファイルを受け取り、中のファイルをすべて自分のリポジトリにアップロードします。</li>
 <li>「Settings」→「Pages」で、Sourceを「Deploy from a branch」、Branchを「main」の「/ (root)」にして保存します。</li>
 <li>数分後、<code>https://自分の名前.github.io/kabu/</code> で開けます。</li>
 </ol>
@@ -155,6 +184,6 @@ header.simple h1{padding:4px 0}
   <div id="table" hidden></div>
   <p style="padding:0 12px 24px">株価提供：Twelve Data</p>
 </div>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
